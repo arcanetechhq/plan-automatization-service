@@ -11,29 +11,30 @@ A plan is an ordered sequence of deposit and payout rows for one asset. The depo
 
 ## Configure
 
-Copy `.env.example` to `.env` and fill the values. The process reads the environment directly.
+Copy `.env.example` to `.env` and fill the values. Staging values live in `.env.staging`, which is gitignored. The process reads the environment directly.
 
-| Variable                   | Required | Role                                                                       |
-| -------------------------- | -------- | -------------------------------------------------------------------------- |
-| `PORT`                     | no       | Listen port. Default `5196`.                                               |
-| `DATABASE_URL`             | yes      | Postgres connection string. Migrations run on startup.                     |
-| `SERVICE_POOL`             | yes      | Pool contract id.                                                          |
-| `SERVICE_ACCOUNT`          | yes      | Stellar account that submits service-owned steps.                          |
-| `SERVICE_SCALAR`           | yes      | Owner scalar of every plan note with a non-empty accumulator.              |
-| `FREE_TOKEN_FLOOR`         | yes      | Minimum free tokens assigned to every new step. Decimal string.            |
-| `STANDARD_INTERVAL`        | yes      | Delay assigned to every step except the initial deposit. Decimal string.   |
-| `SOROBAN_RPC_URL`          | no       | Empty uses an in-memory pool. Set it to submit to Stellar.                 |
-| `NETWORK_PASSPHRASE`       | no       | Default is the Stellar testnet passphrase.                                 |
-| `SERVICE_ASSET`            | network  | Asset contract id.                                                         |
-| `SERVICE_APPLICATION_ID`   | network  | Application id stamped into notes.                                         |
-| `AUDIT_PUBLIC_KEY`         | network  | 128-character lowercase hex audit public key (`X` then `Y`).               |
-| `KYT_REGISTRY`             | network  | KYT passage registry contract id.                                          |
-| `PRIVATE_ADDRESS_REGISTRY` | network  | Private-address registry contract id.                                      |
-| `ZK_CONFIG_NONCE`          | no       | Pool ZK config nonce. Default `7`.                                         |
-| `ZK_ARTIFACT_BASE_URL`     | no       | Override for proving artifacts. Empty uses the URLs baked into the ZK SDK. |
-| `KYT_API_BASE`             | network  | KYT inspect base URL.                                                      |
-| `KYT_INSPECT_TOKEN`        | no       | Authorization header for KYT inspect.                                      |
-| `SERVICE_ACCOUNT_SECRET`   | network  | Secret key of `SERVICE_ACCOUNT`.                                           |
+| Variable                   | Required | Role                                                                                                                |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                     | no       | Listen port. Default `5196`.                                                                                        |
+| `DATABASE_URL`             | yes      | Postgres connection string. Migrations run on startup.                                                              |
+| `DATABASE_CERT`            | no       | PEM CA for the Postgres server. When set, the pool trusts this certificate and ignores `sslmode` on `DATABASE_URL`. |
+| `SERVICE_POOL`             | yes      | Pool contract id.                                                                                                   |
+| `SERVICE_ACCOUNT`          | yes      | Stellar account that submits service-owned steps.                                                                   |
+| `SERVICE_SCALAR`           | yes      | Owner scalar of every plan note with a non-empty accumulator.                                                       |
+| `FREE_TOKEN_FLOOR`         | yes      | Minimum free tokens assigned to every new step. Decimal string.                                                     |
+| `STANDARD_INTERVAL`        | yes      | Delay assigned to every step except the initial deposit. Decimal string.                                            |
+| `SOROBAN_RPC_URL`          | no       | Empty uses an in-memory pool. Set it to submit to Stellar.                                                          |
+| `NETWORK_PASSPHRASE`       | no       | Default is the Stellar testnet passphrase.                                                                          |
+| `SERVICE_ASSET`            | network  | Asset contract id.                                                                                                  |
+| `SERVICE_APPLICATION_ID`   | network  | Application id stamped into notes.                                                                                  |
+| `AUDIT_PUBLIC_KEY`         | network  | 128-character lowercase hex audit public key (`X` then `Y`).                                                        |
+| `KYT_REGISTRY`             | network  | KYT passage registry contract id.                                                                                   |
+| `PRIVATE_ADDRESS_REGISTRY` | network  | Private-address registry contract id.                                                                               |
+| `ZK_CONFIG_NONCE`          | no       | Pool ZK config nonce. Default `7`.                                                                                  |
+| `ZK_ARTIFACT_BASE_URL`     | no       | Override for proving artifacts. Empty uses the URLs baked into the ZK SDK.                                          |
+| `KYT_API_BASE`             | network  | KYT inspect base URL.                                                                                               |
+| `KYT_INSPECT_TOKEN`        | no       | Authorization header for KYT inspect.                                                                               |
+| `SERVICE_ACCOUNT_SECRET`   | network  | Secret key of `SERVICE_ACCOUNT`.                                                                                    |
 
 Leave `SOROBAN_RPC_URL` empty to run against the in-memory pool. The network variables are required once that URL is set.
 

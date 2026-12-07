@@ -32,12 +32,25 @@ export class AppModule {
 }
 
 async function createPlans(environment: Environment): Promise<PlansService> {
+  const cert = environment.DATABASE_CERT;
   const dataSource = new DataSource({
     type: "postgres",
-    url: environment.DATABASE_URL,
+    url:
+      cert.length === 0
+        ? environment.DATABASE_URL
+        : withoutSslQuery(environment.DATABASE_URL),
+    ...(cert.length === 0 ? {} : { ssl: { ca: cert } }),
     migrations: [Plans1730000000000, ServiceSettings1730000000001],
   });
   await dataSource.initialize();
   await dataSource.runMigrations();
   return PlansService.postgres(environment, dataSource);
+}
+
+function withoutSslQuery(url: string): string {
+  const parsed = new URL(url);
+  parsed.searchParams.delete("sslmode");
+  parsed.searchParams.delete("ssl");
+  parsed.searchParams.delete("sslrootcert");
+  return parsed.toString();
 }
