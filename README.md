@@ -26,7 +26,7 @@ Copy `.env.example` to `.env` and fill the values. Staging values live in `.env.
 | `SOROBAN_RPC_URL`          | no       | Empty uses an in-memory pool. Set it to submit to Stellar.                                                          |
 | `NETWORK_PASSPHRASE`       | no       | Default is the Stellar testnet passphrase.                                                                          |
 | `SERVICE_ASSET`            | network  | Asset contract id.                                                                                                  |
-| `SERVICE_APPLICATION_ID`   | network  | Application id stamped into notes.                                                                                  |
+| `SERVICE_APPLICATION_ID`   | network  | `association.audit_id` stamped into notes. Decimal field element, not an application UUID.                          |
 | `AUDIT_PUBLIC_KEY`         | network  | 128-character lowercase hex audit public key (`X` then `Y`).                                                        |
 | `KYT_REGISTRY`             | network  | KYT passage registry contract id.                                                                                   |
 | `PRIVATE_ADDRESS_REGISTRY` | network  | Private-address registry contract id.                                                                               |

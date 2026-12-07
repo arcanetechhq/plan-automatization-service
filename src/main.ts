@@ -8,6 +8,7 @@ import { PlanExceptionFilter } from "./plans/plan-exception.filter.js";
 const environment = readEnvironment();
 
 const app = await NestFactory.create(AppModule.register(environment));
+app.enableCors();
 app.useGlobalFilters(new PlanExceptionFilter(environment.SERVICE_SCALAR));
 
 const openApi = new DocumentBuilder()

@@ -15,7 +15,14 @@ const environmentSchema = z.object({
     .trim()
     .default("Test SDF Network ; September 2015"),
   SERVICE_ASSET: z.string().trim().default(""),
-  SERVICE_APPLICATION_ID: z.string().trim().default(""),
+  SERVICE_APPLICATION_ID: z
+    .string()
+    .trim()
+    .default("")
+    .refine((value) => value.length === 0 || /^\d+$/u.test(value), {
+      error:
+        "SERVICE_APPLICATION_ID must be association.audit_id (a decimal field element), not a UUID",
+    }),
   AUDIT_PUBLIC_KEY: z.string().trim().default(""),
   KYT_REGISTRY: z.string().trim().default(""),
   PRIVATE_ADDRESS_REGISTRY: z.string().trim().default(""),

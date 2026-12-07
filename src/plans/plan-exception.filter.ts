@@ -14,7 +14,7 @@ export class PlanExceptionFilter implements ExceptionFilter {
       return;
     }
     const response = host.switchToHttp().getResponse<Response>();
-    const message = error instanceof Error ? error.message : "Request failed";
+    const message = thrownMessage(error);
     const status = error instanceof PlanNotFoundError ? 404 : 400;
     response.status(status).type("text/plain").send(this.safe(message));
   }
@@ -22,4 +22,14 @@ export class PlanExceptionFilter implements ExceptionFilter {
   private safe(message: string): string {
     return message.includes(this.serviceScalar) ? "Request failed" : message;
   }
+}
+
+function thrownMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  if (typeof error === "string" && error.length > 0) {
+    return error;
+  }
+  return "Request failed";
 }
