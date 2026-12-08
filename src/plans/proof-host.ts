@@ -1,5 +1,6 @@
+import { fork, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { Worker } from "node:worker_threads";
+import { fileURLToPath } from "node:url";
 import { planToJson } from "@arcanetech/privacy-sdk-automatization-plan";
 import type { ProofCommand, ProofReply } from "./proof-protocol.js";
 
@@ -11,7 +12,7 @@ interface PendingCall {
 }
 
 export class ProofHost {
-  private worker: Worker;
+  private worker: ChildProcess;
   private readonly pending = new Map<string, PendingCall>();
   private closed = false;
 
@@ -23,18 +24,23 @@ export class ProofHost {
     const id = randomUUID();
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.worker.postMessage({ id, command: planToJson(command) });
+      this.worker.send({ id, command: planToJson(command) });
     });
   }
 
   close(): void {
     this.closed = true;
     this.rejectPending(new Error("Proof worker stopped"));
-    void this.worker.terminate();
+    this.worker.kill();
   }
 
-  private spawn(): Worker {
-    const worker = new Worker(new URL("./proof-worker.js", import.meta.url));
+  private spawn(): ChildProcess {
+    // A worker thread makes web-worker crash: it treats every non-main thread as its own worker and reads workerData.mod.
+    const worker = fork(
+      fileURLToPath(new URL("./proof-worker.js", import.meta.url)),
+      [],
+      { stdio: ["inherit", "inherit", "inherit", "ipc"] },
+    );
     worker.on("message", (reply: ProofReply) => {
       this.settle(reply);
     });

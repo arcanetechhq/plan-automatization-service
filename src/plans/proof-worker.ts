@@ -1,4 +1,3 @@
-import { parentPort } from "node:worker_threads";
 import {
   restorePlanValue,
   type Plan,
@@ -12,9 +11,8 @@ import type {
   ProofReply,
 } from "./proof-protocol.js";
 
-const port = parentPort;
-if (port === null) {
-  throw new Error("Proof worker requires a parent port");
+if (process.send === undefined) {
+  throw new Error("Proof worker requires a parent process");
 }
 
 const queued: ProofEnvelope[] = [];
@@ -22,7 +20,7 @@ let service: PlansService | undefined;
 let failed = "";
 let chain = Promise.resolve();
 
-port.on("message", (envelope: ProofEnvelope) => {
+process.on("message", (envelope: ProofEnvelope) => {
   if (service === undefined && failed.length === 0) {
     queued.push(envelope);
     return;
@@ -116,5 +114,5 @@ function restoreCommand(command: ProofCommand): ProofCommand {
 }
 
 function reply(message: ProofReply): void {
-  port?.postMessage(message);
+  process.send?.(message);
 }
