@@ -31,12 +31,18 @@ import {
 } from "@arcanetech/privacy-sdk-automatization-service/testing";
 import type { Environment } from "../../config/environment.js";
 import { registryOwnerHook } from "./network/register-owner.js";
+import {
+  prepareZkArtifacts,
+  warmProver,
+  zkArtifactDirectory,
+} from "./zk-artifacts.js";
 
 export interface StandPorts {
   readonly notes: NoteDeriver;
   readonly confirm: ConfirmDependencies;
   readonly steps: StepPorts & { readonly store: PlanStore };
   readonly signing: DepositToSignDependencies;
+  readonly ready: Promise<void>;
   setDepositor(account: string): void;
   clear(): void;
 }
@@ -52,6 +58,7 @@ interface PoolPorts {
   readonly inspection: Inspection;
   readonly pool: PoolSubmission;
   readonly depositSigning: DepositSigning;
+  readonly ready: Promise<void>;
   setDepositor(account: string): void;
   clear(): void;
 }
@@ -97,6 +104,7 @@ function assemble(
     },
     steps: { ...shared, store },
     signing: { ...shared, depositSigning: ports.depositSigning, store },
+    ready: ports.ready,
     setDepositor: (account) => ports.setDepositor(account),
     clear: () => ports.clear(),
   };
@@ -111,6 +119,7 @@ function offlinePorts(environment: Environment, store: PlanStore): PoolPorts {
     ...pool,
     serviceAccount: environment.SERVICE_ACCOUNT,
     notes: inMemoryNoteDeriver,
+    ready: Promise.resolve(),
     setDepositor() {},
   };
 }
@@ -134,6 +143,11 @@ async function networkPorts(
       ? {}
       : { inspectAuthorization: environment.KYT_INSPECT_TOKEN }),
   };
+  const nonce = BigInt(environment.ZK_CONFIG_NONCE);
+  const artifactDir = zkArtifactDirectory(
+    nonce,
+    environment.ZK_ARTIFACT_BASE_URL,
+  );
   const notes = await createStellarNoteDeriver({
     sdkWasm: await readZkSdkWasm(),
     serviceSecretSeed: environment.SERVICE_SCALAR,
@@ -142,6 +156,17 @@ async function networkPorts(
     applicationId: environment.SERVICE_APPLICATION_ID,
   });
   const reader = createSorobanPoolReader({ network, store });
+  const owners =
+    environment.PRIVATE_ADDRESS_REGISTRY.length === 0
+      ? undefined
+      : registryOwnerHook({
+          rpcUrl: environment.SOROBAN_RPC_URL,
+          passphrase: environment.NETWORK_PASSPHRASE,
+          registry: environment.PRIVATE_ADDRESS_REGISTRY,
+          serviceAccount: environment.SERVICE_ACCOUNT,
+          serviceSecret: environment.SERVICE_ACCOUNT_SECRET,
+          serviceSeed: environment.SERVICE_SCALAR,
+        });
   const transactions = createStellarStepTransactions({
     network,
     kyt,
@@ -149,23 +174,22 @@ async function networkPorts(
     notes,
     reader,
     auditPublicKey: environment.AUDIT_PUBLIC_KEY,
-    zkConfigNonce: BigInt(environment.ZK_CONFIG_NONCE),
-    ...(environment.ZK_ARTIFACT_BASE_URL.length === 0
-      ? {}
-      : { zkArtifactBaseUrl: environment.ZK_ARTIFACT_BASE_URL }),
-    ...(environment.PRIVATE_ADDRESS_REGISTRY.length === 0
-      ? {}
-      : {
-          ensureNoteOwners: registryOwnerHook({
-            rpcUrl: environment.SOROBAN_RPC_URL,
-            passphrase: environment.NETWORK_PASSPHRASE,
-            registry: environment.PRIVATE_ADDRESS_REGISTRY,
-            serviceAccount: environment.SERVICE_ACCOUNT,
-            serviceSecret: environment.SERVICE_ACCOUNT_SECRET,
-            serviceSeed: environment.SERVICE_SCALAR,
-          }),
-        }),
+    zkConfigNonce: nonce,
+    zkArtifactBaseUrl: artifactDir,
+    ...(owners === undefined ? {} : { ensureNoteOwners: owners }),
   });
+  const ready = prepareZkArtifacts(
+    nonce,
+    artifactDir,
+    environment.ZK_ARTIFACT_BASE_URL,
+  )
+    .then(() =>
+      Promise.all([
+        warmProver(nonce, artifactDir),
+        owners?.({ service: notes.servicePublicKey }) ?? Promise.resolve(),
+      ]),
+    )
+    .then(() => undefined);
   return {
     ...transactions,
     notes,
@@ -181,6 +205,7 @@ async function networkPorts(
       transactions.clear();
       reader.forget();
     },
+    ready,
   };
 }
 

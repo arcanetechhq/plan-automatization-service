@@ -63,7 +63,9 @@ export class PlansService {
     return new PlansService(environment, dataSource, store, ports);
   }
 
-  compose(recipients: readonly { account: string; amount: bigint }[]): Promise<Plan> {
+  compose(
+    recipients: readonly { account: string; amount: bigint }[],
+  ): Promise<Plan> {
     return this.coverQuotedFees(
       compose(
         {
@@ -83,7 +85,11 @@ export class PlansService {
     });
   }
 
-  reviseFreeTokens(plan: Plan, place: StepPlace, freeTokens: bigint): Promise<Plan> {
+  reviseFreeTokens(
+    plan: Plan,
+    place: StepPlace,
+    freeTokens: bigint,
+  ): Promise<Plan> {
     return this.coverQuotedFees(
       reviseFreeTokens(plan, place, freeTokens, {
         freeTokenFloor: this.floor,
@@ -106,7 +112,9 @@ export class PlansService {
     plan: Plan,
     move: { fromRowIndex: number; toRowIndex: number; amount: bigint },
   ): Promise<Plan> {
-    return this.coverQuotedFees(moveDepositAmount(plan, move, this.ports.notes));
+    return this.coverQuotedFees(
+      moveDepositAmount(plan, move, this.ports.notes),
+    );
   }
 
   replaceStepInterval(plan: Plan, place: StepPlace, interval: bigint): Plan {
@@ -138,11 +146,18 @@ export class PlansService {
     return this.serial(() => this.signingFor(plan, depositor));
   }
 
-  depositSigning(id: string, depositor = ""): Promise<DepositInvocation | undefined> {
+  depositSigning(
+    id: string,
+    depositor = "",
+  ): Promise<DepositInvocation | undefined> {
     return this.serial(() => this.dueSigning(id, depositor));
   }
 
-  authorize(id: string, sorobanAuthorization: string, depositor = ""): Promise<void> {
+  authorize(
+    id: string,
+    sorobanAuthorization: string,
+    depositor = "",
+  ): Promise<void> {
     return this.serial(async () => {
       const invocation = await this.dueSigning(id, depositor);
       if (invocation === undefined) {
@@ -184,9 +199,15 @@ export class PlansService {
     return this.ports.steps.presence.report();
   }
 
-  private async signingFor(plan: Plan | string, depositor: string): Promise<DepositInvocation> {
+  private async signingFor(
+    plan: Plan | string,
+    depositor: string,
+  ): Promise<DepositInvocation> {
     this.ports.setDepositor(depositor);
-    const { invocation, authEntries } = await depositToSign(plan, this.ports.signing);
+    const { invocation, authEntries } = await depositToSign(
+      plan,
+      this.ports.signing,
+    );
     return { ...invocation, authEntries };
   }
 
@@ -205,7 +226,10 @@ export class PlansService {
   }
 
   private serial<T>(work: () => Promise<T>): Promise<T> {
-    const next = this.queue.then(work, work);
+    const next = this.queue.then(
+      () => this.ports.ready.then(work),
+      () => this.ports.ready.then(work),
+    );
     this.queue = next.catch(() => undefined);
     return next;
   }
