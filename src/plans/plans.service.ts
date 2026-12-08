@@ -20,11 +20,10 @@ import {
   type StepPlace,
   type TransactInvocation,
 } from "@arcanetech/privacy-sdk-automatization-service";
-import { Injectable, type OnModuleDestroy } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import type { DataSource } from "typeorm";
 import type { Environment } from "../config/environment.js";
 import { createStandPorts, type StandPorts } from "./adapters/stand-ports.js";
-import { ProofHost } from "./proof-host.js";
 import { readNoteSalt, rotateNoteSalt } from "./persistence/note-salt.js";
 import {
   createTypeOrmPlanStore,
@@ -37,12 +36,11 @@ export interface DepositInvocation extends TransactInvocation {
 }
 
 @Injectable()
-export class PlansService implements OnModuleDestroy {
+export class PlansService {
   private readonly floor: bigint;
   private readonly interval: bigint;
   private queue: Promise<unknown> = Promise.resolve();
   private readonly signingJobs = new SigningJobs();
-  private proofHost: ProofHost | undefined;
 
   constructor(
     private readonly environment: Environment,
@@ -57,24 +55,14 @@ export class PlansService implements OnModuleDestroy {
   static async postgres(
     environment: Environment,
     dataSource: DataSource,
-    role: "api" | "proof" = "api",
   ): Promise<PlansService> {
     const store = createTypeOrmPlanStore(dataSource);
     const ports = await createStandPorts(
       environment,
       store,
       await readNoteSalt(dataSource),
-      role === "proof",
     );
-    const service = new PlansService(environment, dataSource, store, ports);
-    if (role === "api") {
-      service.proofHost = new ProofHost();
-    }
-    return service;
-  }
-
-  onModuleDestroy(): void {
-    this.proofHost?.close();
+    return new PlansService(environment, dataSource, store, ports);
   }
 
   compose(
@@ -140,16 +128,6 @@ export class PlansService implements OnModuleDestroy {
     sorobanAuthorization: string,
     depositor = "",
   ): Promise<{ id: string }> {
-    if (this.proofHost !== undefined) {
-      return this.proofHost
-        .call({
-          kind: "confirm",
-          plan,
-          authorization: sorobanAuthorization,
-          depositor,
-        })
-        .then(confirmedId);
-    }
     return this.serial(async () => {
       this.ports.setDepositor(depositor);
       const { invocation } = await depositToSign(plan, this.ports.signing);
@@ -167,9 +145,6 @@ export class PlansService implements OnModuleDestroy {
   }
 
   beginInitialSigning(plan: Plan, depositor = ""): string {
-    if (this.proofHost !== undefined) {
-      return this.trackRemote({ kind: "initial", plan, depositor });
-    }
     return this.track(() => this.signingFor(plan, depositor));
   }
 
@@ -178,23 +153,9 @@ export class PlansService implements OnModuleDestroy {
     if (pending !== undefined) {
       return pending;
     }
-    const jobId =
-      this.proofHost !== undefined
-        ? this.trackRemote({ kind: "deposit", planId: id, depositor })
-        : this.track(() => this.dueSigning(id, depositor));
+    const jobId = this.track(() => this.dueSigning(id, depositor));
     this.signingJobs.rememberDeposit(id, depositor, jobId);
     return jobId;
-  }
-
-  proveInitial(plan: Plan, depositor = ""): Promise<DepositInvocation> {
-    return this.signingFor(plan, depositor);
-  }
-
-  proveDeposit(
-    id: string,
-    depositor = "",
-  ): Promise<DepositInvocation | undefined> {
-    return this.dueSigning(id, depositor);
   }
 
   signingJob(id: string): SigningJob | undefined {
@@ -206,16 +167,6 @@ export class PlansService implements OnModuleDestroy {
     sorobanAuthorization: string,
     depositor = "",
   ): Promise<void> {
-    if (this.proofHost !== undefined) {
-      return this.proofHost
-        .call({
-          kind: "authorize",
-          planId: id,
-          authorization: sorobanAuthorization,
-          depositor,
-        })
-        .then(() => undefined);
-    }
     return this.serial(async () => {
       const invocation = await this.dueSigning(id, depositor);
       if (invocation === undefined) {
@@ -236,25 +187,14 @@ export class PlansService implements OnModuleDestroy {
   }
 
   submitNext(id: string): Promise<void> {
-    if (this.proofHost !== undefined) {
-      return this.proofHost
-        .call({ kind: "submit-next", planId: id })
-        .then(() => undefined);
-    }
     return this.serial(() => submitNextStep(id, this.ports.steps));
   }
 
   runDue(): Promise<void> {
-    if (this.proofHost !== undefined) {
-      return this.proofHost.call({ kind: "run-due" }).then(() => undefined);
-    }
     return this.serial(() => runDueSteps(this.ports.steps));
   }
 
   reset(): Promise<void> {
-    if (this.proofHost !== undefined) {
-      return this.reloadAfterRemoteReset();
-    }
     return this.serial(async () => {
       await wipePlans(this.dataSource);
       this.ports.clear();
@@ -294,35 +234,9 @@ export class PlansService implements OnModuleDestroy {
     }
   }
 
-  private trackRemote(command: Parameters<ProofHost["call"]>[0]): string {
-    const host = this.proofHost;
-    const id = this.signingJobs.create();
-    if (host === undefined) {
-      this.signingJobs.fail(id, "Proof worker stopped");
-      return id;
-    }
-    void host
-      .call(command)
-      .then((result) => {
-        this.signingJobs.finish(id, invocationFrom(result));
-      })
-      .catch((error: unknown) => {
-        this.signingJobs.fail(id, this.failureReason(error));
-      });
-    return id;
-  }
-
-  private async reloadAfterRemoteReset(): Promise<void> {
-    await this.proofHost?.call({ kind: "reset" });
-    this.ports = await createStandPorts(
-      this.environment,
-      this.store,
-      await readNoteSalt(this.dataSource),
-      false,
-    );
-  }
-
-  private track(work: () => Promise<DepositInvocation | undefined>): string {
+  private track(
+    work: () => Promise<DepositInvocation | undefined>,
+  ): string {
     const id = this.signingJobs.create();
     void this.serial(work)
       .then((invocation) => {
@@ -349,23 +263,4 @@ export class PlansService implements OnModuleDestroy {
     this.queue = next.catch(() => undefined);
     return next;
   }
-}
-
-function invocationFrom(result: unknown): DepositInvocation | undefined {
-  if (result === null || result === undefined) {
-    return undefined;
-  }
-  return result as DepositInvocation;
-}
-
-function confirmedId(result: unknown): { id: string } {
-  if (
-    result !== null &&
-    typeof result === "object" &&
-    "id" in result &&
-    typeof result.id === "string"
-  ) {
-    return { id: result.id };
-  }
-  throw new Error("Missing plan id");
 }
