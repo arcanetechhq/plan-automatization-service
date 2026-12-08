@@ -98,10 +98,8 @@ function assemble(
     confirm: {
       ...shared,
       serviceScalar: environment.SERVICE_SCALAR,
-      noteOwnership: createDerivedNoteOwnership(
-        ports.notes,
-        environment.SERVICE_SCALAR,
-      ),
+      notes: ports.notes,
+      noteOwnership: createDerivedNoteOwnership(environment.SERVICE_SCALAR),
       store,
     },
     steps: { ...shared, store },
