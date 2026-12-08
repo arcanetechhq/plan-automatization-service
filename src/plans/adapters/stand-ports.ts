@@ -68,11 +68,12 @@ export async function createStandPorts(
   environment: Environment,
   store: PlanStore,
   noteSalt: string,
+  warm = true,
 ): Promise<StandPorts> {
   const ports =
     environment.SOROBAN_RPC_URL.length === 0
       ? offlinePorts(environment, store)
-      : await networkPorts(environment, store, noteSalt);
+      : await networkPorts(environment, store, noteSalt, warm);
   return assemble(environment, store, ports);
 }
 
@@ -157,6 +158,7 @@ async function networkPorts(
   environment: Environment,
   store: PlanStore,
   noteSalt: string,
+  warm: boolean,
 ): Promise<PoolPorts> {
   const network: StellarServiceNetwork = {
     rpcUrl: environment.SOROBAN_RPC_URL,
@@ -207,18 +209,16 @@ async function networkPorts(
     zkArtifactBaseUrl: artifactDir,
     ...(owners === undefined ? {} : { ensureNoteOwners: owners }),
   });
-  const ready = prepareZkArtifacts(
-    nonce,
-    artifactDir,
-    environment.ZK_ARTIFACT_BASE_URL,
-  )
-    .then(() =>
-      Promise.all([
-        warmProver(nonce, artifactDir),
-        owners?.({ service: notes.servicePublicKey }) ?? Promise.resolve(),
-      ]),
-    )
-    .then(() => undefined);
+  const ready = warm
+    ? prepareZkArtifacts(nonce, artifactDir, environment.ZK_ARTIFACT_BASE_URL)
+        .then(() =>
+          Promise.all([
+            warmProver(nonce, artifactDir),
+            owners?.({ service: notes.servicePublicKey }) ?? Promise.resolve(),
+          ]),
+        )
+        .then(() => undefined)
+    : Promise.resolve();
   return {
     ...transactions,
     notes,
