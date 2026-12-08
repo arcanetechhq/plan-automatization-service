@@ -16,6 +16,9 @@ export class RecipientDto {
     description: "Amount in the service asset's minor units.",
   })
   amount!: string;
+
+  @ApiPropertyOptional({ enum: ["public", "private"] })
+  delivery?: "public" | "private";
 }
 
 export class DraftRecipientsDto {

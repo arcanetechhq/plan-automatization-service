@@ -78,7 +78,11 @@ export class PlansService implements OnModuleDestroy {
   }
 
   compose(
-    recipients: readonly { account: string; amount: bigint }[],
+    recipients: readonly {
+      account: string;
+      amount: bigint;
+      delivery?: "public" | "private";
+    }[],
   ): Promise<Plan> {
     return this.coverQuotedFees(
       compose(

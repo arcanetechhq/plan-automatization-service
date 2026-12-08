@@ -46,6 +46,9 @@ export class PlansController {
         body.recipients.map((recipient) => ({
           account: recipient.account,
           amount: BigInt(recipient.amount),
+          ...(recipient.delivery === undefined
+            ? {}
+            : { delivery: recipient.delivery }),
         })),
       ),
     );
