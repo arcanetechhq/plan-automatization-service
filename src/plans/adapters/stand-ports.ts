@@ -16,6 +16,7 @@ import {
   type Presence,
   type Proofs,
   type StepPorts,
+  type TransactInvocation,
 } from "@arcanetech/privacy-sdk-automatization-service";
 import {
   createKytFeeQuotes,
@@ -86,7 +87,7 @@ function assemble(
     currentRoot: ports.currentRoot,
     feeQuotes: ports.feeQuotes,
     proofs: ports.proofs,
-    inspection: ports.inspection,
+    inspection: retryingInspection(ports),
     pool: ports.pool,
     presence: ports.presence,
     freshScalars: ports.freshScalars,
@@ -108,6 +109,34 @@ function assemble(
     setDepositor: (account) => ports.setDepositor(account),
     clear: () => ports.clear(),
   };
+}
+
+function retryingInspection(ports: PoolPorts): Inspection {
+  return {
+    async inspect(invocation) {
+      const decision = await ports.inspection.inspect(invocation);
+      if (decision !== "refuse") {
+        return decision;
+      }
+      const reason = await refusalReason(ports, invocation);
+      ports.clear();
+      throw new Error(reason);
+    },
+  };
+}
+
+async function refusalReason(
+  ports: PoolPorts,
+  invocation: TransactInvocation,
+): Promise<string> {
+  try {
+    await ports.depositSigning.authEntries(invocation);
+  } catch (error) {
+    if (error instanceof Error && error.message.length > 0) {
+      return error.message;
+    }
+  }
+  return "The pool step proof was refused";
 }
 
 function offlinePorts(environment: Environment, store: PlanStore): PoolPorts {
