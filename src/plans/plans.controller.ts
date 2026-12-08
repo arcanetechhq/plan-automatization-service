@@ -3,24 +3,23 @@ import {
   Controller,
   Get,
   HttpCode,
+  NotFoundException,
   Param,
   Post,
-  Query,
-  Res,
 } from "@nestjs/common";
 import {
   ApiBody,
+  ApiAcceptedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
-  ApiQuery,
   ApiTags,
 } from "@nestjs/swagger";
-import type { Response } from "express";
 import {
   ConfirmPlanDto,
   DepositAuthorizationDto,
+  DepositorDto,
   DraftRecipientsDto,
   InitialSigningDto,
   InsertDepositDto,
@@ -113,16 +112,35 @@ export class PlansController {
   }
 
   @Post("drafts/initial-signing")
-  @ApiOperation({ summary: "Build the initial deposit invocation to sign" })
+  @HttpCode(202)
+  @ApiOperation({ summary: "Start the initial deposit proof" })
   @ApiBody({ type: InitialSigningDto })
-  @ApiOkResponse({
-    description: "Transact invocation and Soroban auth entries.",
-  })
+  @ApiAcceptedResponse({ description: "Signing job id. Poll signing-jobs." })
   initialSigning(@Body() body: InitialSigningDto) {
-    return this.plans.initialInvocation(
-      planFromBody(body.plan),
-      body.depositor ?? "",
-    );
+    return {
+      id: this.plans.beginInitialSigning(
+        planFromBody(body.plan),
+        body.depositor ?? "",
+      ),
+      status: "pending" as const,
+    };
+  }
+
+  @Get("signing-jobs/:jobId")
+  @ApiOperation({ summary: "Read a deposit proof job" })
+  @ApiParam({ name: "jobId" })
+  @ApiOkResponse({
+    description: "pending, empty, failed, or the invocation when ready.",
+  })
+  signingJob(@Param("jobId") jobId: string) {
+    const job = this.plans.signingJob(jobId);
+    if (job === undefined) {
+      throw new NotFoundException("Signing job not found");
+    }
+    if (job.status !== "ready") {
+      return { id: jobId, ...job };
+    }
+    return { id: jobId, status: "ready" as const, ...job.invocation };
   }
 
   @Post()
@@ -145,25 +163,17 @@ export class PlansController {
     return jsonReady(await this.plans.readPlan(id));
   }
 
-  @Get(":id/deposit-signing")
-  @ApiOperation({ summary: "Build the next due deposit invocation to sign" })
+  @Post(":id/deposit-signing")
+  @HttpCode(202)
+  @ApiOperation({ summary: "Start the next due deposit proof" })
   @ApiParam({ name: "id", example: "plan-1" })
-  @ApiQuery({ name: "depositor", required: false })
-  @ApiOkResponse({
-    description: "Transact invocation and Soroban auth entries.",
-  })
-  @ApiNoContentResponse({ description: "No deposit is due." })
-  async depositSigning(
-    @Param("id") id: string,
-    @Query("depositor") depositor: string | undefined,
-    @Res() response: Response,
-  ) {
-    const invocation = await this.plans.depositSigning(id, depositor ?? "");
-    if (invocation === undefined) {
-      response.status(204).send();
-      return;
-    }
-    response.json(invocation);
+  @ApiBody({ type: DepositorDto })
+  @ApiAcceptedResponse({ description: "Signing job id. Poll signing-jobs." })
+  depositSigning(@Param("id") id: string, @Body() body: DepositorDto) {
+    return {
+      id: this.plans.beginDepositSigning(id, body?.depositor ?? ""),
+      status: "pending" as const,
+    };
   }
 
   @Post(":id/deposit-authorizations")

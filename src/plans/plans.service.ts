@@ -29,6 +29,7 @@ import {
   createTypeOrmPlanStore,
   wipePlans,
 } from "./persistence/typeorm-plan-store.js";
+import { SigningJobs, type SigningJob } from "./signing-jobs.js";
 
 export interface DepositInvocation extends TransactInvocation {
   readonly authEntries: readonly string[];
@@ -39,6 +40,7 @@ export class PlansService {
   private readonly floor: bigint;
   private readonly interval: bigint;
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly signingJobs = new SigningJobs();
 
   constructor(
     private readonly environment: Environment,
@@ -142,15 +144,22 @@ export class PlansService {
     return read(id, this.store);
   }
 
-  initialInvocation(plan: Plan, depositor = ""): Promise<DepositInvocation> {
-    return this.serial(() => this.signingFor(plan, depositor));
+  beginInitialSigning(plan: Plan, depositor = ""): string {
+    return this.track(() => this.signingFor(plan, depositor));
   }
 
-  depositSigning(
-    id: string,
-    depositor = "",
-  ): Promise<DepositInvocation | undefined> {
-    return this.serial(() => this.dueSigning(id, depositor));
+  beginDepositSigning(id: string, depositor = ""): string {
+    const pending = this.signingJobs.pendingDeposit(id, depositor);
+    if (pending !== undefined) {
+      return pending;
+    }
+    const jobId = this.track(() => this.dueSigning(id, depositor));
+    this.signingJobs.rememberDeposit(id, depositor, jobId);
+    return jobId;
+  }
+
+  signingJob(id: string): SigningJob | undefined {
+    return this.signingJobs.read(id);
   }
 
   authorize(
@@ -223,6 +232,27 @@ export class PlansService {
       }
       throw error;
     }
+  }
+
+  private track(
+    work: () => Promise<DepositInvocation | undefined>,
+  ): string {
+    const id = this.signingJobs.create();
+    void this.serial(work)
+      .then((invocation) => {
+        this.signingJobs.finish(id, invocation);
+      })
+      .catch((error: unknown) => {
+        this.signingJobs.fail(id, this.failureReason(error));
+      });
+    return id;
+  }
+
+  private failureReason(error: unknown): string {
+    const message = error instanceof Error ? error.message : "Proof failed";
+    return message.includes(this.environment.SERVICE_SCALAR)
+      ? "Request failed"
+      : message;
   }
 
   private serial<T>(work: () => Promise<T>): Promise<T> {

@@ -82,6 +82,11 @@ export class ConfirmPlanDto extends PlanBodyDto {
   depositor?: string;
 }
 
+export class DepositorDto {
+  @ApiPropertyOptional()
+  depositor?: string;
+}
+
 export class DepositAuthorizationDto {
   @ApiProperty({ description: "Signed Soroban authorization entry, XDR." })
   sorobanAuthorization!: string;

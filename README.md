@@ -58,23 +58,24 @@ OpenAPI document: `http://127.0.0.1:5196/swagger-json`
 
 Liveness: `GET /health` returns `{ "ok": true }`.
 
-| Method | Path                                | Purpose                                                                       |
-| ------ | ----------------------------------- | ----------------------------------------------------------------------------- |
-| `POST` | `/plans/drafts`                     | Compose a draft from recipient accounts and amounts.                          |
-| `POST` | `/plans/drafts/free-tokens`         | Change free tokens on one step.                                               |
-| `POST` | `/plans/drafts/deposits`            | Insert a deposit row.                                                         |
-| `POST` | `/plans/drafts/deposit-moves`       | Move amount between deposit rows.                                             |
-| `POST` | `/plans/drafts/fee-coverage`        | Raise free tokens so the current fee quotes fit.                              |
-| `POST` | `/plans/drafts/intervals`           | Replace one step interval.                                                    |
-| `POST` | `/plans/drafts/initial-signing`     | Return the initial deposit invocation to sign.                                |
-| `POST` | `/plans`                            | Confirm a plan with the signed initial deposit. Returns `{ "id": "plan-1" }`. |
-| `GET`  | `/plans/:id`                        | Read a confirmed plan.                                                        |
-| `GET`  | `/plans/:id/deposit-signing`        | Return the next due deposit invocation, or `204` when none is due.            |
-| `POST` | `/plans/:id/deposit-authorizations` | Store a signed deposit authorization. `204`.                                  |
-| `POST` | `/plans/:id/next-step`              | Submit the next due step. `204`.                                              |
-| `GET`  | `/plans/:id/presence`               | Report which pinned notes are in the pool.                                    |
-| `POST` | `/plans/reset`                      | Delete stored plans and rotate the note-derivation salt.                      |
-| `POST` | `/plans/faucet`                     | Fund a testnet account through Friendbot.                                     |
+| Method | Path                                | Purpose                                                                         |
+| ------ | ----------------------------------- | ------------------------------------------------------------------------------- |
+| `POST` | `/plans/drafts`                     | Compose a draft from recipient accounts and amounts.                            |
+| `POST` | `/plans/drafts/free-tokens`         | Change free tokens on one step.                                                 |
+| `POST` | `/plans/drafts/deposits`            | Insert a deposit row.                                                           |
+| `POST` | `/plans/drafts/deposit-moves`       | Move amount between deposit rows.                                               |
+| `POST` | `/plans/drafts/fee-coverage`        | Raise free tokens so the current fee quotes fit.                                |
+| `POST` | `/plans/drafts/intervals`           | Replace one step interval.                                                      |
+| `POST` | `/plans/drafts/initial-signing`     | Start the initial deposit proof. `202` `{ "id", "status": "pending" }`.         |
+| `POST` | `/plans`                            | Confirm a plan with the signed initial deposit. Returns `{ "id": "plan-1" }`.   |
+| `GET`  | `/plans/signing-jobs/:jobId`        | Poll a proof job: `pending`, `empty`, `failed`, or `ready` with the invocation. |
+| `GET`  | `/plans/:id`                        | Read a confirmed plan.                                                          |
+| `POST` | `/plans/:id/deposit-signing`        | Start the next due deposit proof. `202` `{ "id", "status": "pending" }`.        |
+| `POST` | `/plans/:id/deposit-authorizations` | Store a signed deposit authorization. `204`.                                    |
+| `POST` | `/plans/:id/next-step`              | Submit the next due step. `204`.                                                |
+| `GET`  | `/plans/:id/presence`               | Report which pinned notes are in the pool.                                      |
+| `POST` | `/plans/reset`                      | Delete stored plans and rotate the note-derivation salt.                        |
+| `POST` | `/plans/faucet`                     | Fund a testnet account through Friendbot.                                       |
 
 Amounts in request bodies are decimal strings. Plan documents in responses use the same encoding. Failed requests return `text/plain`. A missing plan is `404`. Other plan errors are `400`.
 
