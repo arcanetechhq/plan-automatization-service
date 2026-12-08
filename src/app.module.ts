@@ -1,4 +1,5 @@
 import { Module, type DynamicModule } from "@nestjs/common";
+import { ScheduleModule } from "@nestjs/schedule";
 import { DataSource } from "typeorm";
 import {
   ENVIRONMENT,
@@ -18,6 +19,7 @@ export class AppModule {
   static register(environment: Environment = readEnvironment()): DynamicModule {
     return {
       module: AppModule,
+      imports: [ScheduleModule.forRoot()],
       controllers: [HealthController, PlansController, StandController],
       providers: [
         { provide: ENVIRONMENT, useValue: environment },
