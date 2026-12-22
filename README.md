@@ -67,7 +67,7 @@ Liveness: `GET /health` returns `{ "ok": true }`.
 | `POST` | `/plans/drafts/fee-coverage`        | Raise free tokens so the current fee quotes fit.                                |
 | `POST` | `/plans/drafts/intervals`           | Replace one step interval.                                                      |
 | `POST` | `/plans/drafts/initial-signing`     | Start the initial deposit proof. `202` `{ "id", "status": "pending" }`.         |
-| `POST` | `/plans`                            | Confirm a plan with the signed initial deposit. Returns `{ "id": "plan-1" }`.   |
+| `POST` | `/plans`                            | Confirm a plan with the signed initial deposit. Returns `{ "id": "a943ad55bf173ad96cb22ff1d64dea68a389ad4ee567e6ed95c0856122aa95f4" }`. |
 | `GET`  | `/plans/signing-jobs/:jobId`        | Poll a proof job: `pending`, `empty`, `failed`, or `ready` with the invocation. |
 | `GET`  | `/plans/:id`                        | Read a confirmed plan.                                                          |
 | `POST` | `/plans/:id/deposit-signing`        | Start the next due deposit proof. `202` `{ "id", "status": "pending" }`.        |
@@ -78,6 +78,8 @@ Liveness: `GET /health` returns `{ "ok": true }`.
 | `POST` | `/plans/faucet`                     | Fund a testnet account through Friendbot.                                       |
 
 Amounts in request bodies are decimal strings. Plan documents in responses use the same encoding. Failed requests return `text/plain`. A missing plan is `404`. Other plan errors are `400`.
+
+New Confirms return a Plan ID derived from the initial deposit. A Plan stored under an older sequential id such as `plan-1` remains readable.
 
 ## Packages
 

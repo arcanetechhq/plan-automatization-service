@@ -53,7 +53,11 @@ export class StandController {
   @ApiOperation({
     summary: "Report which pinned notes are present in the pool",
   })
-  @ApiParam({ name: "id", example: "plan-1" })
+  @ApiParam({
+    name: "id",
+    example:
+      "a943ad55bf173ad96cb22ff1d64dea68a389ad4ee567e6ed95c0856122aa95f4",
+  })
   @ApiOkResponse({ description: "Pinned-note presence report." })
   presence(@Param("id") id: string) {
     return this.plans.presence(id);

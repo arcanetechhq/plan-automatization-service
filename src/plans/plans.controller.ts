@@ -160,7 +160,11 @@ export class PlansController {
 
   @Get(":id")
   @ApiOperation({ summary: "Read a confirmed plan" })
-  @ApiParam({ name: "id", example: "plan-1" })
+  @ApiParam({
+    name: "id",
+    example:
+      "a943ad55bf173ad96cb22ff1d64dea68a389ad4ee567e6ed95c0856122aa95f4",
+  })
   @ApiOkResponse({ description: "Plan document." })
   async read(@Param("id") id: string) {
     return jsonReady(await this.plans.readPlan(id));
@@ -169,7 +173,11 @@ export class PlansController {
   @Post(":id/deposit-signing")
   @HttpCode(202)
   @ApiOperation({ summary: "Start the next due deposit proof" })
-  @ApiParam({ name: "id", example: "plan-1" })
+  @ApiParam({
+    name: "id",
+    example:
+      "a943ad55bf173ad96cb22ff1d64dea68a389ad4ee567e6ed95c0856122aa95f4",
+  })
   @ApiBody({ type: DepositorDto })
   @ApiAcceptedResponse({ description: "Signing job id. Poll signing-jobs." })
   depositSigning(@Param("id") id: string, @Body() body: DepositorDto) {
@@ -182,7 +190,11 @@ export class PlansController {
   @Post(":id/deposit-authorizations")
   @HttpCode(204)
   @ApiOperation({ summary: "Store a signed authorization for a due deposit" })
-  @ApiParam({ name: "id", example: "plan-1" })
+  @ApiParam({
+    name: "id",
+    example:
+      "a943ad55bf173ad96cb22ff1d64dea68a389ad4ee567e6ed95c0856122aa95f4",
+  })
   @ApiBody({ type: DepositAuthorizationDto })
   @ApiNoContentResponse()
   authorize(@Param("id") id: string, @Body() body: DepositAuthorizationDto) {
@@ -196,7 +208,11 @@ export class PlansController {
   @Post(":id/next-step")
   @HttpCode(204)
   @ApiOperation({ summary: "Submit the next due step" })
-  @ApiParam({ name: "id", example: "plan-1" })
+  @ApiParam({
+    name: "id",
+    example:
+      "a943ad55bf173ad96cb22ff1d64dea68a389ad4ee567e6ed95c0856122aa95f4",
+  })
   @ApiNoContentResponse()
   nextStep(@Param("id") id: string) {
     return this.plans.submitNext(id);
