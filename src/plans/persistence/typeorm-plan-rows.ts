@@ -33,11 +33,8 @@ export async function planColumn<T>(
 
 export function typeOrmPlanRegistry(dataSource: DataSource): PlanRegistry {
   return {
-    async allocateId() {
-      const rows = await dataSource.query<{ next: string }[]>(
-        "SELECT nextval('plan_ids')::text AS next",
-      );
-      return `plan-${rows[0]?.next ?? "0"}`;
+    async remember() {
+      return;
     },
     async ids() {
       const rows = await dataSource.query<{ id: string }[]>(

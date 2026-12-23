@@ -99,7 +99,10 @@ export class DepositAuthorizationDto {
 }
 
 export class PlanIdDto {
-  @ApiProperty({ example: "plan-1" })
+  @ApiProperty({
+    example:
+      "a943ad55bf173ad96cb22ff1d64dea68a389ad4ee567e6ed95c0856122aa95f4",
+  })
   id!: string;
 }
 
