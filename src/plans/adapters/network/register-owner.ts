@@ -90,10 +90,10 @@ async function lookupOwner(
     "get_owner_by_public_key",
     [xdr.ScVal.scvBytes(fieldBytes(publicKey[0])), xdr.ScVal.scvBytes(fieldBytes(publicKey[1]))],
   );
-  if (value.switch() === xdr.ScValType.scvVoid()) {
+  if (value.type === "scvVoid") {
     return undefined;
   }
-  if (value.switch() === xdr.ScValType.scvAddress()) {
+  if (value.type === "scvAddress") {
     return Address.fromScVal(value).toString();
   }
   throw new Error("Registry owner lookup returned an unexpected value");
@@ -132,17 +132,17 @@ async function register(input: {
   }
   const auth = [];
   for (const entry of simulated.result.auth) {
-    const credentials = entry.credentials();
-    if (credentials.switch() !== xdr.SorobanCredentialsType.sorobanCredentialsAddress()) {
+    const credentials = entry.credentials;
+    if (credentials.type !== "sorobanCredentialsAddress") {
       auth.push(entry);
       continue;
     }
-    const signer = Address.fromScAddress(credentials.address().address()).toString();
+    const signer = Address.fromScAddress(credentials.address.address).toString();
     if (signer !== input.owner.publicKey()) {
       auth.push(entry);
       continue;
     }
-    const expiration = credentials.address().signatureExpirationLedger();
+    const expiration = credentials.address.signatureExpirationLedger;
     auth.push(
       await authorizeEntry(
         entry,
